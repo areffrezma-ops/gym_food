@@ -257,7 +257,7 @@
 
   async function loadMenu() {
     try {
-      const rows = await Data.getMenu();
+      const rows = await withLoading("Menyimpan Menu ke Spreadsheet...", () => Data.getMenu();
       state.menu = menuFromRows(rows && rows.length ? rows : DEFAULT_MENU_ROWS);
     } catch (e) {
       state.menu = menuFromRows(DEFAULT_MENU_ROWS);
@@ -274,7 +274,7 @@
 
   async function loadProfile() {
     try {
-      const d = await Data.getProfile();
+      const d = await withLoading("load profil ke Spreadsheet...", () => Data.getProfile();
       state.profile = d.profil || null;
       setWeights(d.berat);
     } catch (e) { toast('Gagal memuat profil: ' + e.message); }
@@ -725,7 +725,7 @@
       const btn = $('#btnSaveMenu');
       btn.disabled = true;
       try {
-        const r = await Data.saveMenu(rowsFromMenu(state.menu));
+        const r = await withLoading("Menyimpan Menu ke Spreadsheet...", () => Data.saveMenu(rowsFromMenu(state.menu));
         state.menuDirty = false;
         toast(savedMsg(r, 'Menu tersimpan ✓'));
       } catch (e) { toast('Gagal menyimpan: ' + e.message); }
@@ -898,7 +898,7 @@
       if (!(age >= 18 && age <= 80)) return toast('Perhitungan ini untuk usia 18–80 tahun');
       if (!(p.tinggi >= 100 && p.tinggi <= 230)) return toast('Tinggi badan harus 100–230 cm');
       try {
-        const r = await Data.saveProfile(p);
+        const r = await withLoading("Menyimpan profil ke Spreadsheet...", () => Data.saveProfile(p);
         state.profile = p;
         toast(savedMsg(r, 'Profil tersimpan ✓'));
         renderProfile();
@@ -911,7 +911,7 @@
       if (!tgl) return toast('Isi tanggal');
       if (!(kg >= 20 && kg <= 300)) return toast('Berat badan harus 20–300 kg');
       try {
-        const r = await Data.addWeight(tgl, kg);
+        const r = await withLoading("Menyimpan ke Spreadsheet...", () => Data.addWeight(tgl, kg);
         setWeights(state.weights.filter(x => x.tanggal !== tgl).concat([{ tanggal: tgl, berat: kg }]));
         toast(savedMsg(r, 'Berat tercatat ✓'));
         $('#wKg').value = latestWeight().berat;
