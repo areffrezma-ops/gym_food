@@ -932,6 +932,34 @@
     $('#btnCsvWeight').addEventListener('click', exportWeights);
   }
 
+  function setLoading(isLoading, message = "Memuat data dari Spreadsheet...") {
+  const overlay = document.getElementById("loadingOverlay");
+  const textEl = document.getElementById("loadingText");
+  if (!overlay) return;
+
+  if (textEl) textEl.textContent = message;
+  overlay.hidden = !isLoading;
+}
+
+// Contoh penerapan pada fungsi request ke Google Apps Script
+async function apiCall(payload, loadingMessage) {
+  setLoading(true, loadingMessage);
+  try {
+    const response = await fetch(WEB_APP_URL, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    return result;
+  } catch (err) {
+    console.error("Gagal terhubung ke Spreadsheet:", err);
+    throw err;
+  } finally {
+    // Selalu tutup overlay baik proses berhasil maupun gagal
+    setLoading(false);
+  }
+}
+
   /* ---------- SETELAN ---------- */
   function fillSettings() {
     $('#sUrl').value = cfg.url;
