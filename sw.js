@@ -1,6 +1,6 @@
 /* Service worker: cache app shell agar aplikasi terbuka tanpa sinyal.
    Naikkan CACHE_VERSION setiap kali file aplikasi diubah. */
-const CACHE_VERSION = 'catatan-sehat-v4';
+const CACHE_VERSION = 'catatan-sehat-v5';
 const SHELL = ['./', 'index.html', 'style.css', 'foods.js', 'calc.js', 'gym.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
