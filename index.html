@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16a34a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Catatan Sehat">
+  <title>Catatan Sehat</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== MASUK ===== -->
+<div id="auth-screen" hidden>
+  <div class="auth-card">
+    <div class="auth-logo" aria-hidden="true">🥗🏋️</div>
+    <h1>Catatan Sehat</h1>
+    <p class="muted">Catatan makan dan latihan gym dalam satu aplikasi.</p>
+    <form id="authForm">
+      <label>URL Web App (Google Apps Script)
+        <input type="url" id="aUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required>
+      </label>
+      <label>Email
+        <input type="email" id="aEmail" autocomplete="username" required>
+      </label>
+      <label>Kata sandi
+        <input type="password" id="aPass" autocomplete="current-password" required>
+      </label>
+      <label class="check"><input type="checkbox" id="aRemember" checked> Ingat saya selama 30 hari</label>
+      <button type="submit" class="btn full" id="btnLogin">Masuk</button>
+    </form>
+    <p id="aErr" class="error small" role="alert"></p>
+    <button type="button" class="linkbtn" id="btnLocal">Coba dulu tanpa Spreadsheet (mode lokal, tanpa Gym)</button>
+  </div>
+</div>
+
+<header class="topbar">
+  <h1>🥗 Catatan Sehat</h1>
+  <span id="modeBadge" class="badge"></span>
+</header>
+
+<main>
+
+  <!-- ===== HARI INI ===== -->
+  <section id="tab-today" class="tab">
+    <div class="datebar">
+      <button class="icon" id="prevDay" aria-label="Hari sebelumnya">‹</button>
+      <input type="date" id="todayDate" aria-label="Tanggal">
+      <button class="icon" id="nextDay" aria-label="Hari berikutnya">›</button>
+    </div>
+
+    <div class="card summary">
+      <div class="sum-top">
+        <div><span id="sumKcal" class="big">0</span> <span class="muted">/ <span id="sumTarget">2000</span> kkal</span></div>
+        <div class="right">
+          <span id="sumChip" class="tag" hidden></span>
+          <div id="sumLeft" class="muted small"></div>
+        </div>
+      </div>
+      <div class="bar"><div id="sumBar" class="bar-fill"></div></div>
+      <div id="needsBox"></div>
+      <div id="verdict" class="verdict" hidden></div>
+    </div>
+
+    <div id="gymToday"></div>
+
+    <details class="card cycle" id="cycleCard">
+      <summary>📅 Menu siklus hari ini <span id="cycleTitle" class="muted"></span></summary>
+      <div id="cycleBody"></div>
+    </details>
+
+    <div id="todayList"></div>
+  </section>
+
+  <!-- ===== CATAT ===== -->
+  <section id="tab-add" class="tab">
+    <h2>Catat Makanan</h2>
+
+    <div class="card">
+      <div class="grid3">
+        <label>Tanggal<input type="date" id="fDate"></label>
+        <label>Waktu<input type="time" id="fTime"></label>
+        <label>Jenis
+          <select id="fJenis">
+            <option>Sarapan</option>
+            <option>Makan Siang</option>
+            <option>Makan Malam</option>
+            <option>Snack</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📷 Foto makanan</h3>
+      <div class="btnrow">
+        <button type="button" class="btn" id="btnCamera">Ambil Foto</button>
+        <button type="button" class="btn ghost" id="btnGallery">Dari Galeri</button>
+      </div>
+      <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fileGallery" accept="image/*" hidden>
+      <div id="preview" hidden>
+        <img id="previewImg" alt="Pratinjau foto makanan">
+        <button type="button" class="btn full" id="btnAnalyze">✨ Analisis foto &amp; hitung kalori</button>
+        <p class="muted small">Hasil AI berupa perkiraan (butuh internet). Koreksi jumlah dan kalori di bawah bila perlu.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Daftar makanan</h3>
+      <div id="draftItems"></div>
+      <button type="button" class="btn ghost full" id="btnManual">＋ Item manual</button>
+
+      <label class="mt">Cari dari daftar makanan umum
+        <input type="search" id="foodSearch" placeholder="mis. nasi, ayam, pisang…" autocomplete="off">
+      </label>
+      <div id="foodResults" class="results"></div>
+    </div>
+
+    <div class="card">
+      <label>Catatan (opsional)<input type="text" id="fNote" placeholder="mis. makan di kantor"></label>
+      <div class="totals">
+        <div><span class="muted">Total</span> <b id="dKcal">0</b> kkal</div>
+        <div class="muted small">P <b id="dP">0</b> g · K <b id="dK">0</b> g · L <b id="dL">0</b> g</div>
+      </div>
+      <button type="button" class="btn full" id="btnSave">Simpan</button>
+    </div>
+  </section>
+
+  <!-- ===== GYM ===== -->
+  <section id="tab-gym" class="tab">
+    <div id="gymLocal" class="card" hidden>
+      <h3>🏋️ Gym</h3>
+      <p class="muted">Catatan latihan gym disimpan di Google Spreadsheet. Hubungkan dulu aplikasi ke Spreadsheet di <b>Lainnya › Setelan</b>, lalu masuk dengan email dan kata sandi Anda.</p>
+      <button type="button" class="btn full" data-goto="settings">Buka Setelan</button>
+    </div>
+
+    <div id="gymBody">
+      <div id="gymNav" class="chips" role="tablist" aria-label="Menu Gym">
+        <button class="chip on" data-gv="dash">Ringkasan</button>
+        <button class="chip" data-gv="sesi">Sesi</button>
+        <button class="chip" data-gv="latihan">Latihan</button>
+        <button class="chip" data-gv="fisik">Fisik</button>
+        <button class="chip" data-gv="laporan">Laporan</button>
+        <button class="chip" data-gv="log">Log</button>
+      </div>
+      <p id="gymOffline" class="note" hidden>📴 Menampilkan data terakhir yang tersimpan. Menyimpan perubahan Gym butuh internet.</p>
+
+      <!-- Ringkasan -->
+      <div class="gview" id="gv-dash">
+        <div class="btnrow">
+          <button type="button" class="btn" data-gnew="sesi">＋ Catat Sesi</button>
+        </div>
+        <div id="gPeriod" class="chips mt2">
+          <button class="chip" data-gp="today">Hari ini</button>
+          <button class="chip" data-gp="week">7 hari</button>
+          <button class="chip on" data-gp="month">30 hari</button>
+          <button class="chip" data-gp="all">Semua</button>
+        </div>
+        <div id="gKpi" class="kpi-grid"></div>
+        <div class="card">
+          <h3>Tren volume beban (kg)</h3>
+          <div id="gChart"></div>
+        </div>
+        <h3 class="sec">Sesi terakhir</h3>
+        <div id="gRecent"></div>
+      </div>
+
+      <!-- Sesi -->
+      <div class="gview" id="gv-sesi" hidden>
+        <div class="btnrow">
+          <button type="button" class="btn" data-gnew="sesi">＋ Catat Sesi</button>
+          <button type="button" class="btn ghost" id="gCsvSesi">⬇️ CSV</button>
+        </div>
+        <label class="mt2">Cari sesi<input type="search" id="gSesiSearch" placeholder="nomor sesi atau catatan…" autocomplete="off"></label>
+        <div id="gSesiList"></div>
+      </div>
+
+      <!-- Latihan -->
+      <div class="gview" id="gv-latihan" hidden>
+        <div class="btnrow">
+          <button type="button" class="btn" data-gnew="latihan">＋ Jenis Latihan</button>
+          <button type="button" class="btn ghost" id="gCsvLat">⬇️ CSV</button>
+        </div>
+        <label class="mt2">Cari latihan<input type="search" id="gLatSearch" placeholder="nama, otot, atau alat…" autocomplete="off"></label>
+        <div id="gLatList"></div>
+      </div>
+
+      <!-- Fisik -->
+      <div class="gview" id="gv-fisik" hidden>
+        <div class="btnrow">
+          <button type="button" class="btn" data-gnew="fisik">＋ Pengukuran</button>
+          <button type="button" class="btn ghost" id="gCsvFis">⬇️ CSV</button>
+        </div>
+        <p class="note">Berat badan terbaru di sini dipakai untuk menghitung kebutuhan gizi Anda.</p>
+        <div id="gFisList"></div>
+      </div>
+
+      <!-- Laporan -->
+      <div class="gview" id="gv-laporan" hidden>
+        <div class="card">
+          <h3>Laporan latihan</h3>
+          <label>Tipe laporan
+            <select id="gRepTipe">
+              <option value="bulanan">Laporan bulanan (30 hari terakhir)</option>
+              <option value="harian">Laporan harian / kustom</option>
+            </select>
+          </label>
+          <div class="grid2">
+            <label>Mulai<input type="date" id="gRepStart"></label>
+            <label>Selesai<input type="date" id="gRepEnd"></label>
+          </div>
+          <div class="btnrow">
+            <button type="button" class="btn" id="gRepGo">Tampilkan</button>
+            <button type="button" class="btn ghost" id="gRepPrint">🖨️ Cetak / PDF</button>
+            <button type="button" class="btn ghost" id="gRepCsv">⬇️ CSV</button>
+          </div>
+        </div>
+        <div id="gRepOut"></div>
+      </div>
+
+      <!-- Log -->
+      <div class="gview" id="gv-log" hidden>
+        <p class="note">50 aktivitas terakhir di aplikasi.</p>
+        <div id="gLogList"></div>
+        <button type="button" class="btn ghost full" id="gBtnSample">Hapus data contoh bawaan</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RIWAYAT ===== -->
+  <section id="tab-history" class="tab">
+    <h2>Riwayat Makan</h2>
+    <div class="card">
+      <div class="grid2">
+        <label>Dari<input type="date" id="hFrom"></label>
+        <label>Sampai<input type="date" id="hTo"></label>
+      </div>
+      <button type="button" class="btn full" id="btnHistory">Tampilkan</button>
+    </div>
+
+    <div class="card">
+      <h3>⬇️ Ekspor CSV</h3>
+      <div class="btnrow">
+        <button type="button" class="btn ghost" id="btnCsvLog">Per catatan</button>
+        <button type="button" class="btn ghost" id="btnCsvItems">Per item makanan</button>
+      </div>
+      <p class="muted small">Mengikuti rentang tanggal di atas. Format file (Excel Indonesia atau standar) diatur di Setelan.</p>
+    </div>
+
+    <div id="historyAvg" class="muted center"></div>
+    <div id="historyList"></div>
+  </section>
+
+  <!-- ===== LAINNYA ===== -->
+  <section id="tab-more" class="tab">
+    <h2>Lainnya</h2>
+    <button type="button" class="card morelink" data-goto="menu"><span>📅</span><div><b>Menu Sehat 1 Bulan</b><small class="muted">Siklus 4 minggu yang bisa diedit</small></div></button>
+    <button type="button" class="card morelink" data-goto="profile"><span>👤</span><div><b>Profil &amp; Kebutuhan Gizi</b><small class="muted">Data diri, berat badan, target harian</small></div></button>
+    <button type="button" class="card morelink" data-goto="settings"><span>⚙️</span><div><b>Setelan</b><small class="muted">Spreadsheet, target, CSV, pasang aplikasi</small></div></button>
+    <button type="button" class="card morelink" id="btnLogout"><span>🚪</span><div><b>Keluar</b><small class="muted" id="whoami"></small></div></button>
+  </section>
+
+  <!-- ===== MENU SIKLUS ===== -->
+  <section id="tab-menu" class="tab">
+    <button type="button" class="linkbtn back" data-goto="more">‹ Lainnya</button>
+    <h2>Menu Sehat 1 Bulan</h2>
+    <p class="muted small">Tgl 1–7 = Minggu 1, 8–14 = Minggu 2, 15–21 = Minggu 3, 22 dst = Minggu 4. Semua isian bisa diedit lalu disimpan.</p>
+    <div id="weekChips" class="chips"></div>
+    <div id="menuDays"></div>
+    <div class="btnrow sticky">
+      <button type="button" class="btn" id="btnSaveMenu">Simpan Menu</button>
+      <button type="button" class="btn ghost" id="btnResetMenu">Reset contoh</button>
+    </div>
+  </section>
+
+  <!-- ===== PROFIL ===== -->
+  <section id="tab-profile" class="tab">
+    <button type="button" class="linkbtn back" data-goto="more">‹ Lainnya</button>
+    <h2>Profil &amp; Kebutuhan Gizi</h2>
+
+    <div class="card">
+      <h3>👤 Data diri</h3>
+      <div class="grid2">
+        <label>Jenis kelamin
+          <select id="pSex">
+            <option value="P">Pria</option>
+            <option value="W">Wanita</option>
+          </select>
+        </label>
+        <label>Tinggi (cm)<input type="number" id="pTinggi" inputmode="decimal" min="100" max="230" placeholder="mis. 165"></label>
+      </div>
+      <label>Tanggal lahir<input type="date" id="pLahir"></label>
+      <label>Tingkat aktivitas<select id="pAkt"></select></label>
+      <label>Tujuan
+        <select id="pGoal">
+          <option value="turun">Turun berat badan (±0,5 kg/minggu)</option>
+          <option value="jaga">Jaga berat badan</option>
+          <option value="naik">Naik berat badan (±0,25 kg/minggu)</option>
+        </select>
+      </label>
+      <button type="button" class="btn full" id="btnSaveProfile">Simpan Profil</button>
+    </div>
+
+    <div class="card">
+      <h3>⚖️ Berat badan</h3>
+      <div id="wCurrent" class="wcur"></div>
+      <div class="grid2">
+        <label>Tanggal<input type="date" id="wDate"></label>
+        <label>Berat (kg)<input type="number" id="wKg" inputmode="decimal" step="0.1" min="20" max="300"></label>
+      </div>
+      <button type="button" class="btn full" id="btnAddWeight">Catat Berat</button>
+      <div id="weightList"></div>
+      <p class="note" id="wNote"></p>
+      <div class="btnrow mt2">
+        <button type="button" class="btn ghost" id="btnCsvWeight">⬇️ CSV berat badan</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🎯 Kebutuhan harian (otomatis)</h3>
+      <div id="needsList"></div>
+    </div>
+  </section>
+
+  <!-- ===== SETELAN ===== -->
+  <section id="tab-settings" class="tab">
+    <button type="button" class="linkbtn back" data-goto="more">‹ Lainnya</button>
+    <h2>Setelan</h2>
+    <div class="card">
+      <label>URL Web App (Google Apps Script)
+        <input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      </label>
+      <label>Target kalori manual (dipakai bila Profil belum lengkap)
+        <input type="number" id="sTarget" inputmode="numeric" min="500" step="50">
+      </label>
+      <label>Format file CSV
+        <select id="sCsv">
+          <option value="id">Excel Indonesia (pemisah ; dan koma desimal)</option>
+          <option value="std">Standar / Google Sheets (pemisah , dan titik desimal)</option>
+        </select>
+      </label>
+      <div class="btnrow">
+        <button type="button" class="btn" id="btnSaveSettings">Simpan</button>
+        <button type="button" class="btn ghost" id="btnTest">Tes koneksi</button>
+      </div>
+      <p class="muted small">Tanpa URL, aplikasi berjalan <b>mode lokal</b> (data makan hanya di browser ini; Gym dan analisis foto AI tidak aktif). Mengganti URL meminta Anda masuk ulang.</p>
+    </div>
+
+    <div class="card">
+      <h3>📴 Pakai tanpa sinyal</h3>
+      <p class="muted small">Aplikasi bisa dipasang ke layar utama dan dibuka tanpa internet. Catatan makan, menu, profil, dan berat yang dibuat saat offline antre di perangkat lalu otomatis dikirim ke Spreadsheet saat online. Data Gym tampil dari simpanan terakhir; menyimpan perubahan Gym butuh internet.</p>
+      <button type="button" class="btn full" id="btnInstall" hidden>Pasang aplikasi</button>
+      <p class="muted small">Android (Chrome): menu ⋮ › Instal aplikasi. iPhone (Safari): tombol Bagikan › Tambah ke Layar Utama.</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="bottomnav" aria-label="Menu utama">
+  <button data-tab="today" class="on"><span>🏠</span>Hari Ini</button>
+  <button data-tab="add"><span>＋</span>Catat</button>
+  <button data-tab="gym"><span>🏋️</span>Gym</button>
+  <button data-tab="history"><span>📊</span>Riwayat</button>
+  <button data-tab="more"><span>☰</span>Lainnya</button>
+</nav>
+
+<!-- ===== MODAL GYM ===== -->
+<div class="modal-backdrop" id="modal-sesi" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mSesiTitle">
+    <div class="modal-head"><h3 id="mSesiTitle">Catat Sesi Gym</h3><button type="button" class="icon" data-close aria-label="Tutup">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="gSesiId"><input type="hidden" id="gSesiNomor">
+      <div class="grid3">
+        <label>Tanggal<input type="date" id="gSesiTgl"></label>
+        <label>Mulai<input type="time" id="gSesiMulai"></label>
+        <label>Selesai<input type="time" id="gSesiSelesai"></label>
+      </div>
+      <label>Catatan sesi<input type="text" id="gSesiCatatan" placeholder="mis. Push day (jumlah set dan kg ditambahkan otomatis)"></label>
+      <h4>Set latihan</h4>
+      <datalist id="gLatDatalist"></datalist>
+      <div id="gSets"></div>
+      <button type="button" class="btn ghost full" id="gAddSet">＋ Tambah set</button>
+      <div class="totals"><span class="muted">Total volume</span><b id="gSesiVol">0 kg</b></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn" id="gSaveSesi">Simpan Sesi</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-latihan" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mLatTitle">
+    <div class="modal-head"><h3 id="mLatTitle">Jenis Latihan</h3><button type="button" class="icon" data-close aria-label="Tutup">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="gLatId">
+      <label>Kode (otomatis bila kosong)<input type="text" id="gLatKode" placeholder="EX-011"></label>
+      <label>Nama latihan *<input type="text" id="gLatNama" placeholder="mis. Barbell Bench Press"></label>
+      <label>Target otot *<select id="gLatKat"></select></label>
+      <label>Alat<input type="text" id="gLatAlat" placeholder="mis. Barbell, Dumbbell, Mesin Cable"></label>
+      <label>Catatan gerakan<textarea id="gLatCatatan" rows="2" placeholder="Posisi grip, tips keamanan, dll."></textarea></label>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn" id="gSaveLat">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-fisik" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mFisTitle">
+    <div class="modal-head"><h3 id="mFisTitle">Pengukuran Fisik</h3><button type="button" class="icon" data-close aria-label="Tutup">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="gFisId">
+      <label>Tanggal *<input type="date" id="gFisTgl"></label>
+      <div class="grid2">
+        <label>Berat badan (kg) *<input type="number" id="gFisBB" inputmode="decimal" step="0.1" min="20" max="300" placeholder="70.5"></label>
+        <label>Lingkar lengan (cm)<input type="number" id="gFisLengan" inputmode="decimal" step="0.1" placeholder="34.0"></label>
+        <label>Lingkar dada (cm)<input type="number" id="gFisDada" inputmode="decimal" step="0.1" placeholder="98.5"></label>
+        <label>Lingkar perut (cm)<input type="number" id="gFisPerut" inputmode="decimal" step="0.1" placeholder="82.0"></label>
+      </div>
+      <label>Catatan kondisi<input type="text" id="gFisCatatan" placeholder="mis. pagi sebelum sarapan"></label>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" data-close>Batal</button>
+      <button type="button" class="btn" id="gSaveFis">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print-area"></div>
+
+<script src="foods.js"></script>
+<script src="calc.js"></script>
+<script src="gym.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
