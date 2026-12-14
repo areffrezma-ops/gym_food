@@ -45,6 +45,12 @@
 
   const cloud = () => !!cfg.url && !!Auth.token;
 
+  /* ---------- Kerangka loading (skeleton) ---------- */
+  const skelRows = (n = 3) => '<div class="skel-wrap" aria-hidden="true">' + Array.from({ length: n }, () =>
+    '<div class="card skel-card"><div class="skel skel-line w40"></div><div class="skel skel-line w90"></div><div class="skel skel-line w65"></div></div>').join('') + '</div>';
+  const skelKpi = () => Array.from({ length: 4 }, () =>
+    '<div class="kpi skel-card"><div class="skel skel-line w50"></div><div class="skel skel-line w70 tall"></div><div class="skel skel-line w40"></div></div>').join('');
+
   /* ---------- Cloud API (Google Apps Script) ---------- */
   const isNetErr = e => !!e && (e.name === 'TypeError' || e.name === 'AbortError');
   const softErr = e => isNetErr(e) || !!e.soft || !!e.auth;
@@ -521,25 +527,36 @@
       </div></div>`;
   }
 
+  let todaySeq = 0;
   async function renderToday() {
     const date = $('#todayDate').value || todayStr();
     const isToday = date === todayStr();
+    const seq = ++todaySeq;                       // abaikan hasil permintaan lama bila tanggal sudah berpindah lagi
+    const card = document.querySelector('.card.summary');
     renderCycle(date);
     const box = $('#todayList');
-    box.innerHTML = '<p class="muted center">Memuat…</p>';
+    box.innerHTML = skelRows(2);
+    card.classList.add('is-loading');             // ringkasan tanggal sebelumnya diredupkan + animasi sampai data baru tiba
+    $('#sumLeft').textContent = 'Memuat data…';
+    $('#sumChip').hidden = true;
     const gymBox = $('#gymToday');
     gymBox.innerHTML = '';
     if (cloud()) {
-      Gym.todaySummary(date).then(h => { if (($('#todayDate').value || todayStr()) === date) gymBox.innerHTML = h; });
+      gymBox.innerHTML = '<div class="card skel-card" aria-hidden="true"><div class="skel skel-line w40"></div><div class="skel skel-line w70"></div></div>';
+      Gym.todaySummary(date).then(h => { if (seq === todaySeq) gymBox.innerHTML = h; });
     }
     try {
       const logs = (await Data.list(date, date)).sort((a, b) =>
         JENIS_ORDER.indexOf(a.jenis) - JENIS_ORDER.indexOf(b.jenis) || String(a.waktu).localeCompare(String(b.waktu)));
+      if (seq !== todaySeq) return;
       renderSummary(sum(logs), isToday);
+      card.classList.remove('is-loading');
       box.innerHTML = logs.length ? logs.map(entryCard).join('')
         : '<p class="muted center">Belum ada catatan. Tekan ＋ Catat untuk menambah.</p>';
     } catch (e) {
+      if (seq !== todaySeq) return;
       renderSummary(sum([]), isToday);
+      card.classList.remove('is-loading');
       box.innerHTML = `<p class="error center">${esc(e.message)}</p>`;
     }
   }
@@ -794,12 +811,16 @@
   }
 
   /* ---------- RIWAYAT & CSV ---------- */
+  let histSeq = 0;
   async function renderHistory() {
     const from = $('#hFrom').value, to = $('#hTo').value;
     const box = $('#historyList');
-    box.innerHTML = '<p class="muted center">Memuat…</p>';
+    const seq = ++histSeq;
+    box.innerHTML = skelRows(4);
+    $('#historyAvg').textContent = 'Memuat data…';
     try {
       const logs = await Data.list(from, to);
+      if (seq !== histSeq) return;
       const byDay = {};
       logs.forEach(l => { byDay[l.tanggal] = (byDay[l.tanggal] || 0) + num(l.kalori); });
       const days = Object.keys(byDay).sort().reverse();
@@ -819,6 +840,8 @@
           <span class="v">${v}</span></div>`;
       }).join('') + '</div><p class="muted small center">Ketuk baris untuk membuka hari tersebut.</p>';
     } catch (e) {
+      if (seq !== histSeq) return;
+      $('#historyAvg').textContent = '';
       box.innerHTML = `<p class="error center">${esc(e.message)}</p>`;
     }
   }
@@ -1060,7 +1083,7 @@
   const MS = {
     rpc, toast, esc, num, fmtN, dmy, isoDate, todayStr, parseDate,
     download, toCsv: (h, r) => csvOf(h, r),
-    cloud, softErr,
+    cloud, softErr, skelRows, skelKpi,
     refreshToday: () => { if (state.tab === 'today') renderToday(); },
     weightsChanged: async () => { await loadProfile(); if (state.tab === 'profile') renderProfile(); }
   };
