@@ -134,11 +134,17 @@ window.Gym = (() => {
     </div>`;
   }
 
+  let dashSeq = 0;
   async function loadDash(period) {
     st.period = period;
+    const seq = ++dashSeq;                        // abaikan jawaban lama bila periode sudah diganti lagi
     $$('#gPeriod .chip').forEach(b => b.classList.toggle('on', b.dataset.gp === period));
+    $('#gKpi').innerHTML = MS.skelKpi();
+    $('#gChart').innerHTML = '<div class="skel skel-chart" aria-hidden="true"></div>';
+    $('#gRecent').innerHTML = MS.skelRows(2);
     try {
       const d = await read('dash_' + period, 'getDashboardData', [period]);
+      if (seq !== dashSeq) return;
       const s = d.summary;
       const diff = s.weightChangeKg;
       const diffTxt = !s.latestWeightKg ? 'Belum ada pengukuran'
@@ -153,14 +159,15 @@ window.Gym = (() => {
         ? d.recentSessions.map(x => sesiCard(x, false)).join('')
         : '<p class="muted center">Belum ada sesi. Tekan "Catat Sesi" untuk memulai.</p>';
     } catch (e) {
-      errBox('#gKpi', e);
+      if (seq !== dashSeq) return;
+      errBox('#gKpi', e); $('#gChart').innerHTML = ''; $('#gRecent').innerHTML = '';
     }
   }
 
   /* ---------- Sesi ---------- */
   async function renderSesiList() {
     const box = $('#gSesiList');
-    box.innerHTML = '<p class="muted center">Memuat…</p>';
+    box.innerHTML = MS.skelRows(3);
     try {
       await loadSesi(true);
       filterSesi();
@@ -299,7 +306,7 @@ window.Gym = (() => {
 
   /* ---------- Jenis latihan ---------- */
   async function renderLatList() {
-    $('#gLatList').innerHTML = '<p class="muted center">Memuat…</p>';
+    $('#gLatList').innerHTML = MS.skelRows(3);
     try { await loadLatihan(true); filterLat(); } catch (e) { errBox('#gLatList', e); }
   }
 
@@ -362,7 +369,7 @@ window.Gym = (() => {
 
   /* ---------- Fisik ---------- */
   async function renderFisList() {
-    $('#gFisList').innerHTML = '<p class="muted center">Memuat…</p>';
+    $('#gFisList').innerHTML = MS.skelRows(3);
     try {
       await loadFisik(true);
       $('#gFisList').innerHTML = st.fisik.length ? st.fisik.map((f, i) => {
@@ -439,15 +446,19 @@ window.Gym = (() => {
     $('#gRepEnd').value = MS.isoDate(end);
   }
 
+  let repSeq = 0;
   async function runReport() {
     const out = $('#gRepOut');
-    out.innerHTML = '<p class="muted center">Memproses laporan…</p>';
+    const seq = ++repSeq;
+    st.report = null;
+    out.innerHTML = MS.skelRows(2);
     try {
       const d = await read('rep_' + $('#gRepStart').value + '_' + $('#gRepEnd').value, 'getReportData',
         [$('#gRepTipe').value, $('#gRepStart').value, $('#gRepEnd').value]);
+      if (seq !== repSeq) return;
       st.report = d;
       renderReport(d);
-    } catch (e) { st.report = null; errBox('#gRepOut', e); }
+    } catch (e) { if (seq !== repSeq) return; st.report = null; errBox('#gRepOut', e); }
   }
 
   const detailText = (s, html) => {
@@ -490,7 +501,7 @@ window.Gym = (() => {
 
   /* ---------- Log & data contoh ---------- */
   async function renderLog() {
-    $('#gLogList').innerHTML = '<p class="muted center">Memuat…</p>';
+    $('#gLogList').innerHTML = MS.skelRows(4);
     try {
       const logs = await read('log', 'getActivityLogs');
       $('#gLogList').innerHTML = logs.length ? logs.map(l => `<div class="card gcard">
